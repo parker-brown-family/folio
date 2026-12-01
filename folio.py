@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures as cf
+import errno
 import hashlib
 import json
 import mimetypes
@@ -26,6 +27,7 @@ import os
 import re
 import shlex
 import shutil
+import socket
 import subprocess
 import sys
 import threading
@@ -568,6 +570,36 @@ def open_terminal(path: str, run: str | None = None) -> dict:
     return _spawn(cmd, where="Omarchy's default terminal")
 
 
+def _install_icon(p: dict) -> str:
+    """omarchy-webapp-install wants an icon URL or a file. Prefer the logo,
+    rasterised, because the launcher cannot draw an .ico or an .svg everywhere."""
+    logo = find_logo(p)
+    out = CACHE / "icons" / f"{p['id']}.png"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    if logo and shutil.which("magick"):
+        r = subprocess.run(["magick", "-background", "none", f"{logo}[0]", "-resize", "256x256",
+                            "-gravity", "center", "-extent", "256x256", str(out)], capture_output=True, timeout=30)
+        if r.returncode == 0:
+            return str(out)
+    # No logo: a monogram tile in the card's theme colours, in Federo.
+    colors = theme_colors(theme_dir(p.get("theme"))) or {}
+    words = re.sub(r"[^\w ]", " ", p["name"]).split()
+    mono = (words[0][0] + words[1][0] if len(words) > 1 else (words[0][:2] if words else "?")).upper()
+    font = STATIC / "fonts" / "Federo-Regular.ttf"
+    if shutil.which("magick"):
+        cmd = ["magick", "-size", "256x256", "xc:none",
+               "-fill", colors.get("background", "#101010"), "-draw", "roundrectangle 8,8 248,248 52,52",
+               "-stroke", colors.get("accent", "#86917B"), "-strokewidth", "6", "-fill", "none",
+               "-draw", "roundrectangle 11,11 245,245 50,50", "-stroke", "none",
+               "-fill", colors.get("accent", "#86917B"), "-gravity", "center", "-pointsize", "112"]
+        if font.is_file():
+            cmd += ["-font", str(font)]
+        cmd += ["-annotate", "+0+4", mono, str(out)]
+        if subprocess.run(cmd, capture_output=True, timeout=30).returncode == 0:
+            return str(out)
+    return str(STATIC / "folio-icon.png")
+
+
 def act(pid: str, action: str, index: int | None) -> tuple[int, dict]:
     p = project_by_id(pid)
     if not p:
@@ -617,6 +649,29 @@ def act(pid: str, action: str, index: int | None) -> tuple[int, dict]:
 
 # ── http ────────────────────────────────────────────────────────────────────
 
+def peer_uid(client: tuple, server_port: int) -> int | None:
+    """The uid that owns the other end of a loopback TCP connection, read from
+    /proc/net/tcp: the row whose local end is the client's address and whose far
+    end is our port. None when it cannot be found, which the caller refuses."""
+    try:
+        want = f"{socket.inet_aton(client[0])[::-1].hex().upper()}:{client[1]:04X}"
+        with open("/proc/net/tcp") as f:
+            next(f)
+            for line in f:
+                cols = line.split()
+                if cols[1] == want and cols[2].endswith(f":{server_port:04X}"):
+                    return int(cols[7])
+    except (OSError, StopIteration, ValueError, IndexError):
+        return None
+    return None
+
+
+# Every response but the page itself is served under a sandbox, so a hostile
+# SVG logo or HTML art opened directly runs no script on Folio's origin.
+SANDBOX_CSP = "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; font-src 'self'; sandbox"
+PAGE_CSP = "frame-ancestors 'none'"
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "folio/0.1"
 
@@ -624,9 +679,11 @@ class Handler(BaseHTTPRequestHandler):
         if os.environ.get("FOLIO_LOG"):
             super().log_message(fmt, *args)
 
-    def _send(self, code: int, body: bytes, ctype: str, cache: str = "no-store"):
+    def _send(self, code: int, body: bytes, ctype: str, cache: str = "no-store", page: bool = False):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
+        self.send_header("Content-Security-Policy", PAGE_CSP if page else SANDBOX_CSP)
+        self.send_header("X-Frame-Options", "DENY")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -638,13 +695,26 @@ class Handler(BaseHTTPRequestHandler):
     def _json(self, code: int, obj) -> None:
         self._send(code, json.dumps(obj).encode(), "application/json; charset=utf-8")
 
-    def _file(self, path: Path, cache: str = "max-age=300"):
+    def _file(self, path: Path, cache: str = "max-age=300", page: bool = False):
         if not path or not path.is_file():
             return self._send(404, b"not found", "text/plain")
         ctype = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
         if path.suffix == ".webp":
             ctype = "image/webp"
-        self._send(200, path.read_bytes(), ctype, cache)
+        self._send(200, path.read_bytes(), ctype, cache, page)
+
+    def _refusal(self) -> str | None:
+        """Why this request may not be served, or None. Two checks, before any
+        route: the Host must be Folio's own loopback address (a DNS-rebound name
+        is not), and the connection must come from this user, since loopback is
+        open to every account on the machine and headers can be forged."""
+        port = self.server.server_address[1]
+        hosts = self.headers.get_all("Host") or []
+        if len(hosts) != 1 or hosts[0].lower() not in (f"127.0.0.1:{port}", f"localhost:{port}"):
+            return "unexpected Host"
+        if peer_uid(self.client_address, port) != os.getuid():
+            return "not this user's connection"
+        return None
 
     def _same_origin(self) -> bool:
         """Any web page in the browser can POST to loopback. Only Folio's own
@@ -663,9 +733,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path
+        if why := self._refusal():
+            return self._send(403, why.encode(), "text/plain")
         try:
             if path in ("/", "/index.html"):
-                return self._file(STATIC / "index.html", "no-store")
+                return self._file(STATIC / "index.html", "no-store", page=True)
             if path == "/api/library":
                 return self._json(200, library())
             if path == "/api/status":
@@ -698,6 +770,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path
+        if why := self._refusal():
+            return self._json(403, {"ok": False, "error": why})
         if path != "/api/open":
             return self._json(404, {"ok": False, "error": "not found"})
         if not self._same_origin():
@@ -936,6 +1010,9 @@ def warm_thumbs() -> None:
             pass
 
 
+PORT_BUSY = 3  # exit code when the port is taken; Service.qml relies on it
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -958,7 +1035,15 @@ def main() -> int:
         return 0
     if a.cmd == "shots":
         return shots(a.ids)
-    srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
+    try:
+        srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
+    except OSError as e:
+        if e.errno != errno.EADDRINUSE:
+            raise
+        # The Omarchy plugin reads this code as "someone else is serving" and
+        # checks again later instead of restarting in a loop.
+        print(f"port {a.port} is already in use", file=sys.stderr, flush=True)
+        return PORT_BUSY
     threading.Thread(target=statuses, daemon=True).start()  # warm the status cache
     threading.Thread(target=warm_thumbs, daemon=True).start()  # first paint should not wait on magick
     print(f"folio on http://127.0.0.1:{a.port}/{'  (dry run: launches are printed, not run)' if DRY_RUN else ''}", flush=True)

@@ -2,7 +2,8 @@
 
 Folio shows a person's projects as cards, one per project, opened from the
 Omarchy app launcher. A standard-library Python server on `127.0.0.1:7316`
-(systemd user unit `folio.service`) serves `static/` and launches things on the
+(run by the Omarchy shell as a service plugin, or by the systemd user unit
+`folio.service`) serves `static/` and launches things on the
 person's desktop when they click.
 
 If `AGENTS.local.md` exists beside this file, read it too: it holds notes about
@@ -19,7 +20,15 @@ this machine that are not part of the project.
   terminal = auto|terminal-delight|omarchy`, `agent = omarchy|<command>`).
 - `skills/stock-folio/SKILL.md`: how an agent fills a person's list.
 - `static/`: the page, fonts (Federo, IBM Plex Sans, OFL), the icon.
-- `install.sh`: installs or removes the service and the launcher entry.
+- `manifest.json` + `Service.qml`: the Omarchy service plugin (id
+  `brownfamilysports.folio`). `omarchy plugin add <repo>` clones this whole repo
+  into `~/.config/omarchy/plugins/brownfamilysports.folio/`; the shell then runs
+  `folio.py serve` and stops it on disable. `folio.py` exits 3 (`PORT_BUSY`)
+  when the port is taken, and the plugin waits a minute rather than restarting.
+  Omarchy refuses a plugin folder with any symlink in it, so `CLAUDE.md` is a
+  one-line `@AGENTS.md` import, not a link. Run `omarchy plugin validate .`.
+- `install.sh`: installs or removes the systemd service and the launcher entry;
+  `install.sh launcher` adds only the launcher entry (the plugin route).
 - `test_folio.py`: `python3 -m unittest -v test_folio`. Runs on a throwaway
   fixture in dry-run mode; it never reads a real list.
 

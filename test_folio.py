@@ -4,6 +4,8 @@ They run the real server on a spare port in dry-run mode, so no window opens
 and nothing is launched; the launch endpoint reports the command instead.
 """
 import json
+import socket
+import sys
 import os
 import threading
 import unittest
@@ -42,6 +44,7 @@ name = "Notes"
 shelf = "main"
 """)
 os.environ["FOLIO_MANIFEST"] = os.path.join(_FIX, "projects.toml")
+os.environ["XDG_CACHE_HOME"] = os.path.join(_FIX, "cache")  # never the real thumbnail cache
 import folio  # noqa: E402
 
 
@@ -102,6 +105,88 @@ class Server(unittest.TestCase):
         self.assertEqual(code, 404)
         code, res = self.post({"id": "notes", "action": "play"})
         self.assertEqual(code, 400, "a project with no site cannot Play")
+
+    def get(self, path, headers=None):
+        req = urllib.request.Request(self.base + path, headers=headers or {})
+        try:
+            with urllib.request.urlopen(req) as r:
+                return r.status, dict(r.headers)
+        except urllib.error.HTTPError as e:
+            return e.code, dict(e.headers)
+
+    def test_a_rebound_host_name_is_refused(self):
+        code, _ = self.get("/api/library", {"Host": "attacker.example:%d" % self.srv.server_address[1]})
+        self.assertEqual(code, 403)
+        code, _ = self.get("/api/library", {"Host": "localhost:%d" % self.srv.server_address[1]})
+        self.assertEqual(code, 200)
+
+    def test_this_users_connection_is_recognised(self):
+        sock = socket.create_connection(("127.0.0.1", self.srv.server_address[1]))
+        try:
+            self.assertEqual(folio.peer_uid(sock.getsockname(), self.srv.server_address[1]), os.getuid())
+        finally:
+            sock.close()
+
+    def test_another_users_connection_is_refused_even_with_good_headers(self):
+        real = folio.peer_uid
+        folio.peer_uid = lambda client, port: os.getuid() + 1
+        try:
+            code, _ = self.get("/api/library")
+            self.assertEqual(code, 403)
+            code, res = self.post({"id": "web", "action": "play"})
+            self.assertEqual(code, 403)
+        finally:
+            folio.peer_uid = real
+
+    def test_only_the_page_may_run_script(self):
+        code, h = self.get("/")
+        self.assertEqual(h["Content-Security-Policy"], folio.PAGE_CSP)
+        for path in ("/api/library", "/app.css", "/logo/web", "/art/web"):
+            code, h = self.get(path)
+            self.assertIn("sandbox", h.get("Content-Security-Policy", ""), path)
+            self.assertEqual(h.get("X-Frame-Options"), "DENY", path)
+
+    def test_install_icon_always_names_a_file(self):
+        p = folio.project_by_id("web")
+        self.assertTrue(os.path.isfile(folio._install_icon(p)))
+
+
+class Plugin(unittest.TestCase):
+    """The Omarchy service plugin (Service.qml) reads exit code 3 as "the port is
+    already served" and waits, and anything else as a crash it backs off from."""
+
+    def test_a_taken_port_exits_port_busy(self):
+        import socket
+        sock = socket.socket()
+        sock.bind(("127.0.0.1", 0))
+        sock.listen()
+        try:
+            port = sock.getsockname()[1]
+            r = subprocess.run([sys.executable, folio.__file__, "serve", "--port", str(port)],
+                               capture_output=True, text=True, timeout=20,
+                               env={**os.environ, "FOLIO_DRY_RUN": "1"})
+        finally:
+            sock.close()
+        self.assertEqual(r.returncode, folio.PORT_BUSY)
+        self.assertIn("already in use", r.stderr)
+
+    def test_the_manifest_names_a_service_that_exists(self):
+        here = os.path.dirname(os.path.abspath(folio.__file__))
+        with open(os.path.join(here, "manifest.json")) as f:
+            m = json.load(f)
+        self.assertEqual(m["kinds"], ["service"])
+        self.assertTrue(os.path.isfile(os.path.join(here, m["entryPoints"]["service"])))
+        self.assertFalse(m["id"].startswith("omarchy."))
+        qml = open(os.path.join(here, m["entryPoints"]["service"])).read()
+        self.assertIn(f"portBusy: {folio.PORT_BUSY}", qml)
+
+    def test_no_symlinks_since_omarchy_refuses_them(self):
+        here = os.path.dirname(os.path.abspath(folio.__file__))
+        r = subprocess.run(["git", "-C", here, "ls-files", "-s"], capture_output=True, text=True)
+        if r.returncode != 0:
+            self.skipTest("not a git checkout")
+        links = [line.split("\t", 1)[1] for line in r.stdout.splitlines() if line.startswith("120000 ")]
+        self.assertEqual(links, [])
 
 
 class Routing(unittest.TestCase):

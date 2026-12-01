@@ -3,6 +3,7 @@
 # in the Omarchy app launcher that opens it as a web app.
 #
 #   ./install.sh            install or refresh
+#   ./install.sh launcher   only the launcher entry (when the Omarchy plugin runs Folio)
 #   ./install.sh uninstall  remove the service and the launcher entry
 #
 # The service belongs to systemd, never to a terminal pane, so it survives the
@@ -21,6 +22,17 @@ if [[ ${1:-} == uninstall ]]; then
   if command -v omarchy-webapp-remove >/dev/null; then omarchy-webapp-remove Folio 2>/dev/null || true; fi
   rm -f "$HOME/.local/share/applications/Folio.desktop"
   echo "Folio removed. Cards you added to the launcher stay; remove them with omarchy-webapp-remove <name>."
+  exit 0
+fi
+
+add_launcher() {
+  [[ -f $HERE/static/folio-icon.png ]] || rsvg-convert -w 256 -h 256 "$HERE/static/folio-icon.svg" -o "$HERE/static/folio-icon.png"
+  omarchy-webapp-install Folio "$URL" "$HERE/static/folio-icon.png" >/dev/null
+}
+
+if [[ ${1:-} == launcher ]]; then
+  add_launcher
+  echo "Folio is in the app launcher. It opens $URL."
   exit 0
 fi
 
@@ -49,6 +61,5 @@ for _ in $(seq 1 30); do
 done
 curl -fs -o /dev/null "$URL" || { echo "Folio did not answer on $URL" >&2; systemctl --user status folio.service --no-pager >&2; exit 1; }
 
-[[ -f $HERE/static/folio-icon.png ]] || rsvg-convert -w 256 -h 256 "$HERE/static/folio-icon.svg" -o "$HERE/static/folio-icon.png"
-omarchy-webapp-install Folio "$URL" "$HERE/static/folio-icon.png" >/dev/null
+add_launcher
 echo "Folio is running on $URL and is in the app launcher as Folio."

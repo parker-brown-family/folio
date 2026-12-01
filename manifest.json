@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "brownfamilysports.folio",
+  "name": "Folio",
+  "version": "0.2.0",
+  "author": "Parker Brown",
+  "description": "Every project you work on as a card, with its site, repo and folder one click away. Keeps Folio serving on 127.0.0.1:7316 while the shell runs",
+  "license": "MIT",
+  "kinds": [
+    "service"
+  ],
+  "entryPoints": {
+    "service": "Service.qml"
+  }
+}

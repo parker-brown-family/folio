@@ -24,30 +24,43 @@ zero.
 
 ## Install
 
-```bash
-git clone https://github.com/parker-brown-family/folio ~/Work/folio
-```
+Folio is an Omarchy service plugin. Add it, and the shell keeps it running on
+`http://127.0.0.1:7316/` (standard library Python, nothing else to install):
 
 ```bash
-~/Work/folio/install.sh
+omarchy plugin add https://github.com/parker-brown-family/folio --enable
 ```
 
-That runs Folio as a small local service on `http://127.0.0.1:7316/` (standard
-library Python, nothing to install) and adds **Folio** to the app launcher. To
-put it on a key, add a line to `~/.config/hypr/bindings.lua`:
+Then put **Folio** in the app launcher:
+
+```bash
+~/.config/omarchy/plugins/brownfamilysports.folio/install.sh launcher
+```
+
+`omarchy plugin update brownfamilysports.folio` updates it, and
+`omarchy plugin remove brownfamilysports.folio` removes it.
+
+Or run it without the shell, as its own systemd user service, from a clone:
+
+```bash
+git clone https://github.com/parker-brown-family/folio ~/Work/folio && ~/Work/folio/install.sh
+```
+
+If both are installed, the plugin sees the port is taken and leaves it to the
+service. `./install.sh uninstall` removes the service and the launcher entry.
+
+To put Folio on a key, add a line to `~/.config/hypr/bindings.lua`:
 
 ```lua
 o.bind("SUPER + CTRL + ALT + SHIFT + F", "Folio", { webapp = "http://127.0.0.1:7316/", focus = true })
 ```
-
-`./install.sh uninstall` removes the service and the launcher entry.
 
 ## Your shelf
 
 Until you have a list, Folio shows an example shelf. Make yours one of three ways:
 
 ```bash
-python3 ~/Work/folio/folio.py scan --write
+python3 ~/.config/omarchy/plugins/brownfamilysports.folio/folio.py scan --write
 ```
 
 The scan finds every git checkout in your project folders and reads what each
@@ -90,9 +103,15 @@ agent = "claude"                # omarchy | any command
 
 ## How it is built
 
-`folio.py` serves `static/` on loopback and does the launching. The page can only
+`folio.py` serves `static/` on loopback and does the launching. `Service.qml`
+is the plugin: it starts `folio.py`, restarts it with a growing delay if it
+crashes, waits if something already serves the port, and stops it when the
+plugin is disabled. The page can only
 name a project and an action; every address it opens comes from your list, and a
-launch request from any other page is refused. `python3 folio.py shots`
+launch request from any other page is refused. Folio answers only connections
+from your own user account and only to its own address (so another account on
+the machine, or a web page using DNS rebinding, gets nothing). It cannot be
+framed by another page, and the logos and pictures it serves run no script. `python3 folio.py shots`
 photographs public sites for the project pages, headless. Tests:
 `python3 -m unittest -v test_folio`.
 
