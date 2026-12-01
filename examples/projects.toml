@@ -1,0 +1,112 @@
+# Folio's example shelf. You see this until you have a list of your own.
+#
+# Make yours one of three ways:
+#   folio scan --write          a starter list from your project folders
+#   ask your coding agent       to follow skills/stock-folio/SKILL.md
+#   by hand                     copy this file to ~/.config/folio/projects.toml
+#
+# Only `id`, `name` and `shelf` are required. Everything else is optional, and
+# an absent field means "nobody said", never "none": a card with no `site` has
+# no Play button, a card with no `path` has no Terminal button, and Folio reads
+# `repo` from the checkout's git remote when the list leaves it out.
+#
+#   site     the main URL; Play opens it as an Omarchy web app window
+#   path     the local checkout (~ allowed); Terminal and Agent open there
+#   repo     owner/name on GitHub, when the checkout's remote should not decide
+#   access   public | gated (behind a login) | local: what you expect; the live
+#            check reports what the site actually answered
+#   theme    an Omarchy theme: the card wears its wallpaper and accent. A list
+#            is tried in order, so a theme you made can fall back to a stock
+#            one on machines that lack it: theme = ["praus", "vantablack"]
+#   art      an image to use as the card art instead of the wallpaper
+#   logo     an image; otherwise found in the checkout (favicon, icon, logo)
+#   tags     short words shown on the card and searched
+#   links    extra buttons: [{ label = "...", url = "..." }]
+#   featured true puts it in the big panel at the top
+
+[[shelf]]
+id = "desktop"
+name = "The desktop"
+blurb = "What this machine is built on."
+
+[[shelf]]
+id = "tools"
+name = "Tools"
+blurb = "Things we use every day, and this launcher."
+
+[[shelf]]
+id = "addons"
+name = "Omarchy add-ons"
+blurb = "Themes and plugins."
+
+[[project]]
+id = "omarchy"
+name = "Omarchy"
+tagline = "Beautiful, modern and opinionated Linux, on Arch and Hyprland."
+shelf = "desktop"
+site = "https://omarchy.org"
+repo = "omacom/omarchy"
+theme = "tokyo-night"
+tags = ["Arch", "Hyprland"]
+featured = true
+links = [{ label = "Manual", url = "https://learn.omacom.io/2/the-omarchy-manual" }]
+
+[[project]]
+id = "hyprland"
+name = "Hyprland"
+tagline = "A dynamic tiling Wayland compositor that does not sacrifice looks."
+shelf = "desktop"
+site = "https://hypr.land"
+repo = "hyprwm/Hyprland"
+theme = "catppuccin"
+tags = ["Wayland", "C++"]
+featured = true
+
+[[project]]
+id = "folio"
+name = "Folio"
+tagline = "This launcher: every project as a card, its site, its repo and its checkout one click away."
+shelf = "tools"
+repo = "parker-brown-family/folio"
+theme = ["praus", "ristretto"]
+tags = ["Python", "web app"]
+featured = true
+
+[[project]]
+id = "terminal-delight"
+name = "Terminal Delight"
+tagline = "A style-first native terminal for Linux and Omarchy, built for agent work."
+shelf = "tools"
+site = "https://terminal-delight.brownfamilysports.com"
+repo = "parker-brown-family/terminal-delight"
+theme = ["terminal-delight", "kanagawa"]
+tags = ["Rust", "gpui"]
+featured = true
+links = [{ label = "Docs", url = "https://docs.terminal-delight.brownfamilysports.com" }]
+
+[[project]]
+id = "agent-skills"
+name = "Agent skills"
+tagline = "Skills any coding agent can load, each a single SKILL.md."
+shelf = "tools"
+repo = "parker-brown-family/agent-skills"
+theme = ["deep-quiet", "everforest"]
+tags = ["markdown", "agents"]
+
+[[project]]
+id = "praus"
+name = "Praus"
+tagline = "A near-black Omarchy theme: olive cloth, linen text and a little bronze."
+shelf = "addons"
+repo = "parker-brown-family/omarchy-praus-theme"
+theme = ["praus", "vantablack"]
+tags = ["theme"]
+
+[[project]]
+id = "secrets"
+name = "Secrets"
+tagline = "Copy an API key on a website; it lands in the project's .env, never in chat."
+shelf = "addons"
+repo = "parker-brown-family/omarchy-secrets-plugin"
+theme = ["bright-future", "nord"]
+tags = ["plugin"]

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Folio</title>
+<link rel="icon" href="/folio-icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div class="ground" aria-hidden="true"><div class="ground-img"></div><div class="ground-scrim"></div></div>
+
+<header class="top">
+  <div class="top-row">
+    <a class="wordmark" href="/" aria-label="Folio, home">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 5h14l6 6v16H6z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 5v6h6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 16h12M10 21h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <span>FOLIO</span>
+    </a>
+    <label class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <input id="q" type="search" placeholder="Search projects, tags, sites" autocomplete="off" spellcheck="false" aria-label="Search projects">
+      <kbd>/</kbd>
+    </label>
+    <div class="top-meta">
+      <span id="count" class="count"></span>
+      <button id="recheck" class="ghost" type="button" title="Check every site again">Recheck sites</button>
+      <span id="theme-chip" class="folio-chip" title="Folio wears the Omarchy theme you are running"></span>
+    </div>
+  </div>
+  <nav id="tabs" class="tabs" aria-label="Shelves"></nav>
+</header>
+
+<div id="example" class="dry" hidden>These are example cards. Make your own shelf with <code>python3 folio.py scan --write</code>, or ask your coding agent to follow <code>skills/stock-folio/SKILL.md</code>.</div>
+<div id="dry" class="dry" hidden>Dry run: buttons report the command they would run and launch nothing.</div>
+
+<main>
+  <section id="hero" class="hero" aria-label="Featured"></section>
+  <div id="shelves"></div>
+  <p id="empty" class="empty" hidden></p>
+</main>
+
+<dialog id="detail" class="detail" aria-labelledby="detail-name"></dialog>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="/app.js" type="module"></script>
+</body>
+</html>
