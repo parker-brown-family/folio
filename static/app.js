@@ -385,4 +385,6 @@ $("#recheck").addEventListener("click", () => loadStatus(true));
   loadStatus(false);
   const deep = /^#p=([\w-]+)/.exec(location.hash);  // #p=<id> opens that project's page
   if (deep && byId(deep[1])) openDetail(byId(deep[1]));
+  const search = /^#q=(.+)$/.exec(location.hash);  // #q=<words> opens with that search
+  if (search) { state.q = decodeURIComponent(search[1]).trim(); $("#q").value = state.q; renderHero(); renderShelves(); paintStatuses(); }
 })();
