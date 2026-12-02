@@ -15,6 +15,7 @@ from http.server import ThreadingHTTPServer
 
 import subprocess
 import tempfile
+from pathlib import Path
 
 os.environ["FOLIO_DRY_RUN"] = "1"
 
@@ -342,6 +343,15 @@ class Library(unittest.TestCase):
         for c in lib["projects"]:
             if not c["path"]:
                 self.assertIsNone(c["path_exists"])
+
+    def test_a_page_on_this_machine_is_local_not_down(self):
+        """A file:// site has no server to be up or down: it is there, or it is missing."""
+        with tempfile.TemporaryDirectory() as d:
+            page = Path(d) / "a page.html"
+            page.write_text("<title>x</title>")
+            self.assertEqual(folio.check_site(page.as_uri())["state"], "local")
+            self.assertIsNone(folio.check_site(page.as_uri())["code"])
+            self.assertEqual(folio.check_site((Path(d) / "gone.html").as_uri())["state"], "missing")
 
     def test_access_redirect_reads_as_gated(self):
         class FakeErr(urllib.error.HTTPError):

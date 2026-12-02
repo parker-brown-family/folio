@@ -66,6 +66,8 @@ function statusOf(p) {
     gated: { state: "gated", label: "Behind login" },
     down: { state: "down", label: `Down${code}` },
     unreachable: { state: "unreachable", label: "Unreachable" },
+    local: { state: "local", label: "On this machine" },
+    missing: { state: "missing", label: "File missing" },
   }[s.state] || { state: "unknown", label: s.state };
 }
 

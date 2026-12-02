@@ -156,6 +156,8 @@ main { max-width: 1640px; margin: 0 auto; padding: 24px 32px 80px; }
 .status i { width: 8px; height: 8px; border-radius: 50%; background: var(--fg-dim); }
 .status[data-state="up"] i { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
 .status[data-state="redirect"] i { background: var(--ok); }
+.status[data-state="local"] i { background: var(--ok); }
+.status[data-state="missing"] i { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
 .status[data-state="gated"] i { background: var(--warn); }
 .status[data-state="down"] i, .status[data-state="unreachable"] i { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
 .status[data-state="unknown"] i { background: transparent; border: 1px dashed var(--fg-dim); }

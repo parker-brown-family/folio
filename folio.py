@@ -38,7 +38,7 @@ import urllib.request
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
@@ -273,7 +273,14 @@ _status_lock = threading.Lock()
 
 
 def check_site(url: str) -> dict:
-    """up | gated | redirect | down | unreachable, with the HTTP code when there was one."""
+    """up | gated | redirect | down | unreachable | local | missing, with the HTTP code when there was one.
+
+    A site that is a page on this machine (a file:// address) is not fetched: it is "local" when the file is there and
+    "missing" when it is not. There is no server to be up or down, so neither word is used for it."""
+    if url.startswith("file://"):
+        there = Path(unquote(urlparse(url).path)).is_file()
+        return {"state": "local" if there else "missing", "code": None, "detail": None if there else "no such file",
+                "ms": 0, "checked_at": time.time()}
     req = urllib.request.Request(url, method="GET", headers={"User-Agent": "folio/0.1 (local launcher)"})
     started = time.monotonic()
     code, location, state = None, None, None

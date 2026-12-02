@@ -11,6 +11,8 @@
 # `repo` from the checkout's git remote when the list leaves it out.
 #
 #   site     the main URL; Play opens it as an Omarchy web app window
+#            (a page on this machine works too: site = "file:///home/you/project/page.html",
+#            which the card reports as "On this machine" when the file is there)
 #   path     the local checkout (~ allowed); Terminal and Agent open there
 #   repo     owner/name on GitHub, when the checkout's remote should not decide
 #   access   public | gated (behind a login) | local: what you expect; the live
